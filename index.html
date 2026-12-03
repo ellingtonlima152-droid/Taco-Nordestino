@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Taco Nordestino · Monte o seu taco</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap">
+  <style>
+    :root {
+      --bg: #140C07;
+      --surface: #211409;
+      --line: #4A2E17;
+      --ink: #FFF3D6;
+      --muted: #CDB48E;
+      --yellow: #FFC21A;
+      --orange: #F07A1A;
+      --sel: #3B260F;
+      --dark: #1A0F06;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: "Bricolage Grotesque", system-ui, sans-serif;
+      line-height: 1.45;
+      background: radial-gradient(ellipse 80% 420px at 50% 0, #4A220B 0, transparent 100%), var(--bg);
+    }
+    header { text-align: center; padding: 20px 20px 4px; }
+    h1 {
+      font-family: Anton, Impact, sans-serif;
+      font-weight: 400;
+      font-size: clamp(1.7rem, 6vw, 2.6rem);
+      margin: 0;
+      color: var(--yellow);
+    }
+    header p { margin: 6px auto 0; color: var(--muted); max-width: 44ch; }
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 16px 20px 140px;
+      display: grid;
+      gap: 24px;
+    }
+    @media (min-width: 800px) {
+      main { grid-template-columns: 340px 1fr; align-items: start; }
+      .preview { position: sticky; top: 20px; }
+    }
+    .preview {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 20px 16px;
+      text-align: center;
+    }
+    .preview svg { width: 100%; height: auto; max-width: 320px; }
+    .caption { margin: 6px 0 0; color: var(--muted); font-size: .95rem; }
+    .steps { display: grid; gap: 26px; }
+    fieldset { border: 0; margin: 0; padding: 0; }
+    legend {
+      font-family: Anton, Impact, sans-serif;
+      font-size: 1.3rem;
+      background: var(--yellow);
+      color: var(--dark);
+      padding: 3px 14px;
+      border-radius: 6px;
+      transform: rotate(-1.5deg);
+      margin-bottom: 8px;
+    }
+    .hint { margin: 0 0 10px; color: var(--muted); font-size: .9rem; }
+    .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+    .opt {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-radius: 14px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .opt input { position: absolute; opacity: 0; pointer-events: none; }
+    .opt:has(input:checked) { background: var(--sel); border-color: var(--yellow); font-weight: 600; }
+    .opt:has(input:focus-visible) { outline: 3px solid var(--orange); outline-offset: 2px; }
+    .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; border: 1px solid rgba(255,255,255,.25); }
+    .price { color: var(--yellow); font-size: .9rem; font-weight: 600; margin-left: auto; padding-left: 6px; }
+    .pay { color: var(--muted); font-size: .9rem; margin: 0; }
+    .bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: var(--yellow);
+      color: var(--dark);
+      padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .bar small { display: block; font-size: .82rem; opacity: .8; }
+    .total { font-family: Anton, Impact, sans-serif; font-size: 1.8rem; line-height: 1.1; }
+    .go {
+      background: var(--dark);
+      color: var(--yellow);
+      text-decoration: none;
+      font-weight: 700;
+      padding: 13px 20px;
+      border-radius: 14px;
+      text-align: center;
+    }
+    .go[aria-disabled="true"] { opacity: .4; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>O lanche do seu jeito!</h1>
+    <p>Escolha a proteína, o queijo e o resto do seu jeito. O pedido sai direto no nosso WhatsApp.</p>
+  </header>
+  <main>
+    <section class="preview" aria-label="Seu taco">
+      <svg id="taco" viewBox="0 0 300 200" role="img" aria-label="Desenho do seu taco"></svg>
+      <p class="caption" id="caption"></p>
+    </section>
+    <div class="steps" id="steps"></div>
+  </main>
+  <div class="bar">
+    <div><small id="count">Escolha uma proteína</small><span class="total" id="total"></span></div>
+    <a class="go" id="go" href="#" target="_blank" rel="noopener" aria-disabled="true">Enviar pedido</a>
+  </div>
+  <script>
+    var WHATSAPP = "5584998343139";
+    var STEPS = [
+      {id:"pro", t:"Proteína", lab:"Proteína", hint:"Escolha 1 opção", type:"one", blob:[6,20,11], opts:[["Carne de hambúrguer",9,"#8A4B2E"],["Carne moída",11,"#7A3E24"],["Frango na grelha desfiado",11,"#E0B07A"],["Frango ao molho em cubos",12,"#D98F4E"],["Carne louca",14,"#9C5A38"],["Churrasco",15,"#A5482F"]]},
+      {id:"que", t:"Escolha o queijo", lab:"Queijo", hint:"Escolha até 2 opções", type:"many", max:2, blob:[3,13,7], opts:[["Queijo manteiga",0,"#F6E3A1"],["Muçarela",0,"#FBF1C7"],["Cheddar",0,"#E8892B"],["Queijo coalho",0,"#F2C94C"]]},
+      {id:"sal", t:"Coloque a salada", lab:"Salada", hint:"Fresquinha!", type:"many", blob:[3,13,8], opts:[["Alface",0,"#7FB04A"],["Tomate",0,"#D8402A"],["Cebola",0,"#F0E6F0"],["Vinagrete",0,"#E0553A"]]},
+      {id:"add", t:"Adicionais", lab:"Adicionais", hint:"Cada um + R$ 2,00", type:"many", blob:[3,14,8], opts:[["Bacon",2,"#A63D2F"],["Calabresa",2,"#B8452E"],["Ovo",2,"#F6E6A6"]]},
+      {id:"com", t:"Complemento", lab:"Complemento", hint:"É do agrado do cliente!", type:"many", blob:[5,6,4], opts:[["Batata palha",0,"#E3B04B"],["Alho frito",0,"#D9B36B"],["Queijo ralado",0,"#F2C94C"],["Milho verde",0,"#F4C430"],["Uva passas",0,"#4A2A3A"]]},
+      {id:"mol", t:"Finalize com o molho", lab:"Molho", hint:"A explosão de sabor!", type:"many", line:1, opts:[["Molho verde",0,"#7FB04A"],["Maionese tradicional",0,"#FFF6DC"],["Barbecue",0,"#6B3420"],["Mostarda",0,"#E0B22E"],["Ketchup",0,"#D8402A"]]},
+      {id:"ref", t:"Refrigerante", lab:"Refrigerante", hint:"Em lata. Cada um + R$ 5,00", type:"many", blob:[0,1,1], opts:[["Coca-Cola",5,"#B3271F"],["Fanta laranja",5,"#F28C1E"],["Kuat",5,"#D4A72C"]]},
+      {id:"suc", t:"Suco natural", lab:"Suco natural", hint:"300 ml. Cada um + R$ 5,00", type:"many", blob:[0,1,1], opts:[["Maracujá",5,"#E5B93B"],["Laranja",5,"#F5A33A"]]}
+    ];
+    var sel = {};
+    STEPS.forEach(function(s){ sel[s.id] = []; });
+    var brl = function(n){ return n.toLocaleString("pt-BR", {style:"currency", currency:"BRL"}); };
+    var el = function(id){ return document.getElementById(id); };
+    var seed = function(n){ var x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+
+    function build(){
+      el("steps").innerHTML = STEPS.map(function(s){
+        var kind = s.type === "one" ? "radio" : "checkbox";
+        var opts = s.opts.map(function(o,i){
+          var p = o[1] > 0 ? '<span class="price">' + (s.id === "pro" ? "" : "+ ") + brl(o[1]) + '</span>' : "";
+          return '<label class="opt"><input type="' + kind + '" name="' + s.id + '" data-s="' + s.id + '" data-i="' + i + '"><span class="dot" style="background:' + o[2] + '"></span>' + o[0] + p + '</label>';
+        }).join("");
+        return '<fieldset><legend>' + s.t + '</legend><p class="hint">' + s.hint + '</p><div class="opts">' + opts + '</div></fieldset>';
+      }).join("") + '<p class="pay">Aceitamos crédito, débito e Pix.</p>';
+    }
+
+    function change(e){
+      var t = e.target;
+      if (!t.dataset.s) return;
+      var s = STEPS.filter(function(x){ return x.id === t.dataset.s; })[0];
+      var i = +t.dataset.i;
+      var a = sel[s.id];
+      if (s.type === "one") {
+        sel[s.id] = [i];
+      } else if (t.checked) {
+        if (s.max && a.length >= s.max) { t.checked = false; return; }
+        a.push(i);
+      } else {
+        a.splice(a.indexOf(i), 1);
+      }
+      render();
+    }
+
+    function render(){
+      var total = 0, blobs = "", lines = "", msg = [];
+      STEPS.forEach(function(s,si){
+        var names = [];
+        sel[s.id].forEach(function(i,n){
+          var o = s.opts[i];
+          total += o[1];
+          names.push(o[0]);
+          if (s.line) {
+            var y = 58 + n * 9;
+            lines += '<path d="M40 ' + y + ' q25 -14 50 0 t50 0 t50 0 t50 0" fill="none" stroke="' + o[2] + '" stroke-width="5" stroke-linecap="round" opacity=".95"/>';
+          } else {
+            for (var j = 0; j < s.blob[0]; j++) {
+              var k = (si * 20 + i) * 10 + j;
+              blobs += '<ellipse cx="' + (30 + seed(k * 3.1) * 240).toFixed(0) + '" cy="' + (86 - seed(k * 5.3) * 32).toFixed(0) + '" rx="' + s.blob[1] + '" ry="' + s.blob[2] + '" fill="' + o[2] + '" stroke="rgba(0,0,0,.25)"/>';
+            }
+          }
+        });
+        if (names.length) msg.push(s.lab + ": " + names.join(", "));
+      });
+      el("taco").innerHTML = blobs + lines + '<path d="M10 96 A140 100 0 0 0 290 96 Z" fill="#E9C98E" stroke="#B98A55" stroke-width="3"/><path d="M10 96 H290" stroke="#F6E3B8" stroke-width="6" stroke-linecap="round"/>';
+      var ok = sel.pro.length > 0;
+      el("caption").textContent = ok ? STEPS[0].opts[sel.pro[0]][0] : "Escolha a proteína para ver o seu taco";
+      el("total").textContent = ok ? brl(total) : brl(0);
+      el("count").textContent = ok ? "Total do lanche" : "Escolha uma proteína";
+      var go = el("go");
+      go.setAttribute("aria-disabled", ok ? "false" : "true");
+      var text = "Olá, Taco Nordestino! Quero montar o meu taco:\n" + msg.join("\n") + "\nTotal: " + brl(total);
+      go.href = ok ? "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(text) : "#";
+    }
+
+    el("steps").addEventListener("change", change);
+    el("go").addEventListener("click", function(e){ if (this.getAttribute("aria-disabled") === "true") e.preventDefault(); });
+    build();
+    render();
+  </script>
+</body>
+</html>
